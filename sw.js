@@ -4,7 +4,7 @@
 const VERSION = 'pb-v4.0.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './styles.css', './fonts.css',
-  './main.js', './views.js', './ui.js', './icons.js', './logic.js', './db.js', './sync.js', './parser.js', './ocr.js',
+  './main.js', './views.js', './ui.js', './icons.js', './logic.js', './db.js', './sync.js', './parser.js', './ocr.js', './lock.js',
   './icon-192.png', './icon-512.png',
 ];
 const FONTS = ['archivo-black-latin-400-normal', 'space-grotesk-latin-500-normal', 'space-grotesk-latin-600-normal', 'space-grotesk-latin-700-normal']

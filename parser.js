@@ -192,14 +192,21 @@ function journey(lines) {
 export function parseReceiptText(text) {
   const lines = text.split(/\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]/).filter(x => x.trim()).map(x => x.replace(/\s+/g, ' ').trim());
   const merchant = merchantFromText(text, lines);
-  const spent_on = extractDate(lines);
+  let spent_on = extractDate(lines), date_suspicious = '';
+  if (spent_on) { // a year far from today is almost always a misread (e.g. 4099 or 1926)
+    const cur = new Date().getFullYear(), [y, m, d] = spent_on.split('-').map(Number);
+    if (y < cur - 3 || y > cur + 1) {
+      date_suspicious = spent_on;
+      spent_on = validDate(cur, m, d) ? iso(cur, m, d) : '';
+    }
+  }
   const total = extractTotal(lines);
   const items = extractItems(lines, total);
   const low = text.toLowerCase();
   const labelSeen = ['total', 'amount due', 'amount:', 'gross total', 'sub total', 'subtotal'].some(k => low.includes(k));
   return {
     merchant, spent_on, total, items, receipt_type: receiptType(text, items), payment_method: paymentMethod(text),
-    journey: journey(lines), raw_text: text, amount_needs_confirmation: total === null, handwritten_amount_suspected: total === null && labelSeen,
+    journey: journey(lines), raw_text: text, date_suspicious, amount_needs_confirmation: total === null, handwritten_amount_suspected: total === null && labelSeen,
   };
 }
 

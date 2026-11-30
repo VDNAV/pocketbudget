@@ -40,5 +40,6 @@ export const ICONS = {
 "upload": "<path d=\"M12 21V9M7 14l5-5 5 5M5 3h14\"/>",
 "lock": "<rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/>",
 "phone": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>",
-"logout": "<path d=\"M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3\"/>"
+"logout": "<path d=\"M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3\"/>",
+"fingerprint": "<path d=\"M12 11v4\"/><path d=\"M8.5 7.5A5 5 0 0 1 17 11v2.5\"/><path d=\"M7 11a5 5 0 0 0 .1 1\"/><path d=\"M6.5 19a9 9 0 0 1-1.5-5V11a7 7 0 0 1 13-3.6\"/><path d=\"M10 21a12 12 0 0 1-1.5-5.5V11a3.5 3.5 0 0 1 7 0v1\"/><path d=\"M15.6 21a14 14 0 0 0 .4-3.5\"/><path d=\"M19 15.5a20 20 0 0 1-.3 3\"/>"
 };

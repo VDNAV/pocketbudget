@@ -2,7 +2,8 @@
 import * as db from './db.js';
 import * as sync from './sync.js';
 import * as V from './views.js';
-import { $, $$, icon, esc, toast, showBusy, hideBusy, confirmSheet, Picker, enhanceDate, setDateValue, wireCategories, iso } from './ui.js';
+import * as lock from './lock.js';
+import { $, $$, icon, esc, toast, showBusy, hideBusy, confirmSheet, Picker, enhanceDate, setDateValue, wireCategories, wireSplits, iso } from './ui.js';
 
 const app = $('#app');
 let current = null;           // current view object
@@ -57,6 +58,8 @@ async function render({ keepScroll = false } = {}) {
   catch (e) { console.error(e); [key, view] = ['dashboard', V.notFound()]; }
   if (view.redirect) { nav(view.redirect, { replace: true }); return; }
   V.revokeURLs();
+  // error messages belong to the screen they came from
+  if (currentKey && currentKey !== key) $$('.toast.error').forEach(t => t.remove());
   current = view; currentKey = key;
   if (key === 'dashboard' || key === 'transactions') { try { sessionStorage.setItem('pb_last_list', location.hash || '#/'); } catch (e) { /* private mode */ } }
   document.body.className = 'page-' + view.page;
@@ -116,6 +119,7 @@ function wire(root, view) {
   // dates, categories, quick-date buttons, suggestion pills
   $$('input[type=date]', root).forEach(enhanceDate);
   wireCategories(root);
+  wireSplits(root);
   $$('[data-date-shift]', root).forEach(b => b.addEventListener('click', () => {
     const inp = document.getElementById(b.dataset.for); if (!inp) return;
     const d = new Date(); d.setDate(d.getDate() + Number(b.dataset.dateShift)); setDateValue(inp, iso(d));
@@ -143,6 +147,7 @@ function wire(root, view) {
       ev.preventDefault();
       if (f.dataset.get === 'history') { // search / filter form: rebuild the link and swap the page
         const p = new URLSearchParams(); for (const [k, v] of new FormData(f)) if (v !== '') p.set(k, v);
+        try { sessionStorage.setItem('pb_filter_applied', ev.submitter && ev.submitter.closest('.filter-panel') ? 'filter' : 'search'); } catch (e) { /* ignore */ }
         nav('#/history' + (p.toString() ? '?' + p : ''), { replace: true }); return;
       }
       if (submitting || !view.submit) return;
@@ -183,6 +188,44 @@ db.onChange(() => {
   clearTimeout(redrawTimer); redrawTimer = setTimeout(() => render({ keepScroll: true }), 400);
 });
 
+/* Forgot PIN: sign in again with the sync password, or reset this device (data comes back from sync). */
+async function forgotPin(done) {
+  const el = document.getElementById('lock-screen');
+  const user = await sync.currentUser();
+  const pending = await sync.pendingCount();
+  const canSignIn = !!user && navigator.onLine;
+  el.innerHTML = `<div class="lock-card">
+    <span class="brand-mark lock-mark">${icon('lock', 22)}</span><h2>Forgot your PIN?</h2>
+    ${canSignIn ? `<p class="lock-sub">Sign in again to remove the lock. Your data stays as it is.</p>
+      <form class="forgot-form"><input type="email" value="${esc(user.email)}" readonly aria-label="Email">
+      <input type="password" name="pw" placeholder="Sync password" required autocomplete="current-password" aria-label="Sync password">
+      <button class="btn primary wide">Remove lock</button></form>`
+    : `<p class="lock-sub">${user ? 'Connect to the internet to remove the lock with your sync password.' : 'This device isn’t signed in to sync, so the PIN can’t be reset with a password.'}</p>`}
+    <p class="lock-msg" role="alert"></p>
+    <button type="button" class="text-link" data-reset>${user ? 'Or erase this device and download everything again' : 'Erase PocketBudget on this device'}</button>
+    <button type="button" class="text-link" data-back>Back to PIN</button>
+  </div>`;
+  const msg = el.querySelector('.lock-msg');
+  el.querySelector('.forgot-form')?.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    msg.textContent = 'Checking…';
+    try { await sync.signIn(user.email, ev.target.pw.value); await lock.disable(); done(); toast('Lock removed. You can set a new PIN in Sync & settings.'); }
+    catch (e) { msg.textContent = e.message; }
+  });
+  let armed = false;
+  el.querySelector('[data-reset]').addEventListener('click', async ev => {
+    if (!armed) {
+      armed = true;
+      ev.target.textContent = pending || !user
+        ? `Tap again to erase. ${pending ? pending + ' change(s) not synced yet will be lost.' : 'Data that was never synced will be lost.'}`
+        : 'Tap again to erase this device (your synced data is safe)';
+      return;
+    }
+    await db.wipe(); location.reload();
+  });
+  el.querySelector('[data-back]').addEventListener('click', () => location.reload());
+}
+
 // ---------- start ----------
 async function boot() {
   $$('[data-icon]').forEach(el => { const [n, s] = el.dataset.icon.split(':'); el.insertAdjacentHTML('afterbegin', icon(n, Number(s) || 20)); });
@@ -196,6 +239,10 @@ async function boot() {
   catch (e) { app.innerHTML = `<div class="card"><div class="empty"><strong>Storage is blocked</strong><span>This browser is not allowing PocketBudget to save data (private mode?).</span></div></div>`; return; }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   sync.onStatus(updateSyncUI);
+  await lock.load();
+  window.__pbForgot = forgotPin;
+  lock.watch();
+  if (lock.enabled()) { $('#app').innerHTML = ''; await lock.lockNow({ forgot: forgotPin }); }
   await render();
   sync.start();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));

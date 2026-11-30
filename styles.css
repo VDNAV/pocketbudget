@@ -787,3 +787,80 @@ input,textarea{caret-color:var(--pink)}
 .progress-line{height:10px;border:2px solid #000;border-radius:6px;background:#fff;overflow:hidden;width:200px;max-width:100%}
 .progress-line i{display:block;height:100%;background:var(--pink);width:0;transition:width .2s}
 .income-list .tx-side b{color:#0a7a3a}
+
+/* =====================================================================
+   v4.1 — app lock
+   ===================================================================== */
+body.locked #app, body.locked .topbar, body.locked .bottom-nav, body.locked .side-nav,
+body.locked .offline-bar, body.locked .toasts { visibility: hidden }
+.lock-screen{position:fixed;inset:0;z-index:95;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px 16px calc(20px + var(--safe-b));overflow-y:auto}
+.lock-card{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.lock-mark{width:56px;height:56px;border-radius:16px;margin-bottom:8px}
+.lock-card h2{font-family:var(--font-display);font-weight:400;font-size:22px;text-transform:uppercase}
+.lock-sub{margin:0;color:#333;font-weight:600;font-size:14px}
+.pin-dots{display:flex;gap:16px;margin:18px 0 4px}
+.pin-dots i{width:18px;height:18px;border-radius:50%;border:3px solid #000;background:#fff;transition:background .1s}
+.pin-dots i.on{background:#000}
+.pin-dots.shake{animation:shake .35s}
+.lock-msg{min-height:20px;margin:0;color:#c00000;font-weight:700;font-size:14px}
+.pin-pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px;margin-top:6px}
+.pin-key{width:76px;height:76px;border-radius:50%;border:var(--bw) solid #000;background:#fff;box-shadow:4px 4px 0 #000;font-family:var(--font-display);font-size:26px;color:#000;cursor:pointer;display:grid;place-items:center}
+.pin-key:active{transform:translate(4px,4px);box-shadow:none;background:var(--yellow)}
+.pin-key.ghost{background:transparent;border-color:transparent;box-shadow:none;font-family:var(--font);font-size:24px}
+.pin-key.ghost:active{background:var(--surface-2);transform:none}
+@media (hover:hover){.pin-key:not(.ghost):hover{background:var(--surface-2)}}
+.lock-foot{display:flex;gap:18px;margin-top:16px}
+.text-link{border:0;background:none;font:inherit;font-weight:700;color:#000;text-decoration:underline;cursor:pointer;padding:8px}
+.forgot-form{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:12px}
+.forgot-form input[readonly]{background:var(--surface-2)}
+@media (max-height:640px){.pin-pad{grid-template-columns:repeat(3,64px);gap:10px}.pin-key{width:64px;height:64px;font-size:22px}}
+
+/* =====================================================================
+   v4.2 — split payments, review form, periods, typed dates
+   ===================================================================== */
+/* keep the Scan button fully hidden while the keyboard is open (#5) */
+body.typing .bottom-nav{transform:translateY(calc(100% + 60px))}
+@media (min-width:760px){body.typing .bottom-nav{transform:translateX(-50%)}}
+
+.month-stack{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.month-range{font-size:11.5px;font-weight:700;color:#444;margin-top:2px}
+
+.pay-single.muted{opacity:.35;pointer-events:none}
+.split{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.split-box{width:100%;display:flex;flex-direction:column;gap:8px;padding:12px;border:2px dashed #000;border-radius:12px;background:var(--surface-2)}
+.split-rows{display:flex;flex-direction:column;gap:8px}
+.split-row{display:grid;grid-template-columns:1fr 130px 34px;gap:8px;align-items:center}
+.split-amt{display:flex;align-items:center;border:var(--bw) solid #000;border-radius:10px;background:#fff;padding-left:10px}
+.split-amt em{font-style:normal;font-weight:700;font-size:13px}
+.split-amt input{border:0!important;box-shadow:none!important;background:transparent!important;min-height:44px;padding-left:6px}
+.split-status{margin:0;font-size:13px;font-weight:700}
+.split-status.ok{color:#0a7a3a}.split-status.bad{color:#c00000}
+@media (max-width:380px){.split-row{grid-template-columns:1fr 104px 30px}}
+
+.action-help{margin:-4px 2px 0;font-size:13px;color:#333;font-weight:500}
+.memory-note{display:flex;gap:8px;align-items:flex-start;margin:0;padding:10px 12px;border:2px solid #000;border-radius:10px;background:var(--lilac);font-size:13px;font-weight:600}
+.memory-note .ico{flex:none;margin-top:1px}
+.more-details{border:2px solid #000;border-radius:12px;background:var(--surface-2)}
+.more-details>summary{display:flex;align-items:center;gap:8px;padding:12px;font-weight:700}
+.more-details>summary small{font-weight:500;color:#444;font-size:12px}
+.more-details>summary .chev{margin-left:auto;transition:transform .2s}
+.more-details[open]>summary .chev{transform:rotate(180deg)}
+.more-body{display:flex;flex-direction:column;gap:12px;padding:0 12px 12px}
+
+.period-banner{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;background:var(--peach)}
+.period-banner strong{font-family:var(--font-display);font-weight:400;font-size:16px;text-transform:uppercase}
+.period-banner span{font-weight:600;font-size:14px}
+
+.rule-list{display:flex;flex-direction:column}
+.rule-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.rule-row+.rule-row{border-top:2px dashed #000}
+.rule-row span{display:flex;flex-direction:column}
+.rule-row small{color:#333}
+
+/* typed date / year in the picker (#10) */
+.pk-type{display:flex;gap:8px;margin-bottom:6px}
+.pk-type input{min-height:42px;padding:8px 10px;font-size:15px}
+.pk-err{margin:0 0 6px;min-height:0;font-size:12.5px;font-weight:700;color:#c00000}
+.pk-err:empty{display:none}
+.split-amt input:focus,.split-amt input:focus-visible{outline:0}
+.split-amt:focus-within{background:#fffbe6;box-shadow:var(--hard-sm)}

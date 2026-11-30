@@ -25,11 +25,11 @@ export function monthLabel(month) { const [y, m] = month.split('-').map(Number);
 export function shiftMonth(month, d) { let [y, m] = month.split('-').map(Number); m += d; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return `${y}-${String(m).padStart(2, '0')}`; }
 
 /** ‹ Month › switcher. `hrefFor(month)` builds the link for a month. */
-export function monthNav(month, hrefFor) {
+export function monthNav(month, hrefFor, range = '') {
   return `<div class="month-nav">
     <a class="icon-btn" href="${esc(hrefFor(shiftMonth(month, -1)))}" data-replace aria-label="Previous month">${icon('chev-left')}</a>
     <button type="button" class="month-label" data-month-pick="${esc(month)}" aria-label="Choose month" aria-haspopup="dialog">
-      <span class="month-text">${esc(monthLabel(month))}</span>${icon('chev-down', 18, 'month-chev')}
+      <span class="month-stack"><span class="month-text">${esc(monthLabel(month))}</span>${range ? `<small class="month-range">${esc(range)}</small>` : ''}</span>${icon('chev-down', 18, 'month-chev')}
     </button>
     <a class="icon-btn" href="${esc(hrefFor(shiftMonth(month, 1)))}" data-replace aria-label="Next month">${icon('chev-right')}</a>
   </div>`;
@@ -52,13 +52,78 @@ export function paymentChips(name, selected) {
   if (!found) h += `<label class="chip small"><input type="radio" name="${esc(name)}" value="${esc(sel)}" checked><span>${esc(sel)}</span></label>`;
   return h + '</div>';
 }
+/** Split one expense across several payment methods. Writes JSON into a hidden field `name`. */
+export function splitBox(name, amountSelector, payments = []) {
+  const on = payments && payments.length > 1;
+  return `<div class="split" data-split data-amount="${esc(amountSelector)}">
+    <button type="button" class="split-toggle text-link">${on ? 'Paid with one method only' : 'Split between payment methods'}</button>
+    <div class="split-box" ${on ? '' : 'hidden'}>
+      <div class="split-rows"></div>
+      <button type="button" class="btn ghost small split-add">${icon('plus', 16)} Add another method</button>
+      <p class="split-status" aria-live="polite"></p>
+    </div>
+    <input type="hidden" name="${esc(name)}" value="${esc(JSON.stringify(on ? payments : []))}">
+  </div>`;
+}
+export function wireSplits(root) {
+  $$('[data-split]', root).forEach(box => {
+    const hidden = box.querySelector('input[type=hidden]'), rowsEl = box.querySelector('.split-rows'), status = box.querySelector('.split-status');
+    const form = box.closest('form') || root;
+    const amountEl = () => form.querySelector(box.dataset.amount);
+    const singleUI = () => box.closest('.pay-field')?.querySelector('.pay-single');
+    const methods = PAYMENT_METHODS;
+    const row = (m = methods[0], a = '') => {
+      const r = document.createElement('div'); r.className = 'split-row';
+      r.innerHTML = `<select aria-label="Payment method">${methods.map(x => `<option ${x === m ? 'selected' : ''}>${esc(x)}</option>`).join('')}${methods.includes(m) ? '' : `<option selected>${esc(m)}</option>`}</select>
+        <span class="split-amt"><em>Rs</em><input type="number" min="0" step="0.01" inputmode="decimal" placeholder="rest" value="${esc(a)}" aria-label="Amount"></span>
+        <button type="button" class="icon-btn sm" aria-label="Remove">×</button>`;
+      r.querySelector('button').onclick = () => { r.remove(); if (rowsEl.children.length < 2) setOn(false); sync(); };
+      r.addEventListener('input', sync); r.addEventListener('change', sync);
+      rowsEl.appendChild(r); return r;
+    };
+    const total = () => parseFloat(amountEl()?.value) || 0;
+    const sync = () => {
+      if (box.querySelector('.split-box').hidden) { hidden.value = '[]'; return; }
+      const rows = [...rowsEl.children].map(r => ({ method: r.querySelector('select').value, amount: r.querySelector('input').value }));
+      hidden.value = JSON.stringify(rows);
+      const given = rows.reduce((a, r) => a + (parseFloat(r.amount) || 0), 0), blanks = rows.filter(r => String(r.amount).trim() === '').length;
+      const left = Math.round((total() - given) * 100) / 100;
+      status.className = 'split-status';
+      if (blanks === 1 && left >= 0) status.textContent = `The empty one will be ${money(left)}.`;
+      else if (blanks > 1) status.textContent = 'Fill in the amounts (you can leave one empty).';
+      else if (Math.abs(left) < 0.01) { status.textContent = 'Adds up to the total ✓'; status.classList.add('ok'); }
+      else { status.textContent = left > 0 ? `${money(left)} still to assign` : `${money(-left)} too much`; status.classList.add('bad'); }
+      hidden.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const setOn = on => {
+      box.querySelector('.split-box').hidden = !on;
+      box.querySelector('.split-toggle').textContent = on ? 'Paid with one method only' : 'Split between payment methods';
+      const single = singleUI(); if (single) single.classList.toggle('muted', on);
+      if (on && rowsEl.children.length < 2) {
+        rowsEl.innerHTML = '';
+        const picked = form.querySelector('.pay-single input[type=radio]:checked, .pay-single select');
+        const first = picked ? picked.value : methods[0];
+        row(first, ''); row(first === 'Cash' ? 'Card' : 'Cash', '');
+      }
+      sync();
+    };
+    let start = []; try { start = JSON.parse(hidden.value || '[]'); } catch (e) { /* ignore */ }
+    if (start.length > 1) { start.forEach(p => row(p.method, p.amount)); const single = singleUI(); if (single) single.classList.add('muted'); }
+    box.querySelector('.split-toggle').addEventListener('click', () => setOn(box.querySelector('.split-box').hidden));
+    box.querySelector('.split-add').addEventListener('click', () => { row(methods[0], ''); sync(); });
+    form.addEventListener('input', e => { if (e.target === amountEl()) sync(); });
+    sync();
+  });
+}
+
 export function toggle(name, label, checked = false, { value = null, id = null, hint = null } = {}) {
   return `<label class="toggle"><span class="toggle-text"><b>${esc(label)}</b>${hint ? `<small>${esc(hint)}</small>` : ''}</span>
     <input type="checkbox" name="${esc(name)}" ${value !== null ? `value="${esc(value)}"` : ''} ${id ? `id="${esc(id)}"` : ''} ${checked ? 'checked' : ''}><span class="switch" aria-hidden="true"></span></label>`;
 }
 export function txRow(x, showPayment = false) {
   const sub = [x.category, x.subcategory || 'General'];
-  if (showPayment && x.payment_method && x.payment_method !== 'Other') sub.push(x.payment_method);
+  const pay = x.payments && x.payments.length > 1 ? x.payments.map(p => p.method).join(' + ') : x.payment_method;
+  if (showPayment && pay && pay !== 'Other') sub.push(pay);
   if (x.journey) sub.push(x.journey);
   return `<a class="tx ${x.review_status === 'needs_review' ? 'needs-review' : ''}" href="#/edit/${encodeURIComponent(x.id)}">
     ${catAvatar(x.category)}
@@ -90,11 +155,18 @@ export function fillSubcategory(el) {
   list.forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v; if (v === current) o.selected = true; sub.appendChild(o); });
   sub.dataset.current = '';
 }
+/** The journey/route field appears whenever Transport is chosen (or it already has text). */
+export function syncJourney(el) {
+  const scope = el.closest('.draft') || el.closest('form'); if (!scope) return;
+  const jf = scope.querySelector('.journey-field'); if (!jf) return;
+  const inp = jf.querySelector('input');
+  jf.hidden = !(categoryValueOf(el) === 'Transport' || (inp && inp.value.trim()));
+}
 export function wireCategories(root) {
   $$('.category-select, .cat-chips', root).forEach(el => {
-    fillSubcategory(el);
+    fillSubcategory(el); syncJourney(el);
     el.addEventListener('change', () => {
-      fillSubcategory(el);
+      fillSubcategory(el); syncJourney(el);
       if (categoryValueOf(el) !== 'Uncategorised') { const box = root.querySelector('#manual-needs-review'); if (box) box.checked = false; }
     });
   });
@@ -173,7 +245,8 @@ export const Picker=(()=>{
       h=head('Earlier years',`<strong>${start} – ${start+11}</strong>`,'Later years')+'<div class="pk-grid months">';
       for(let y=start;y<start+12;y++){const cls=['pk-cell']; if(y===state.viewYear)cls.push('sel'); if(y===t.getFullYear())cls.push('now');
         h+=btn(y,cls.join(' '),'setYear',`data-v="${y}"`);}
-      h+=`</div><div class="pk-foot">${btn('Cancel','pill','close')}${btn('Back','pill','toMonths')}</div>`;
+      h+=`</div><form class="pk-type" data-type="year"><input type="text" inputmode="numeric" maxlength="4" placeholder="…or type a year, e.g. ${t.getFullYear()}" aria-label="Type a year"><button class="pk-nav" type="submit" aria-label="Go">✓</button></form><p class="pk-err"></p>`;
+      h+=`<div class="pk-foot">${btn('Cancel','pill','close')}${btn('Back','pill','toMonths')}</div>`;
     }else if(state.view==='months'){
       const y=state.viewYear;
       const [sy,sm]=state.mode==='month'?(state.value||'').split('-').map(Number):[state.viewYear,state.viewMonth+1];
@@ -186,7 +259,8 @@ export const Picker=(()=>{
     }else{
       const y=state.viewYear,m=state.viewMonth, sel=parseISO(state.value);
       const first=new Date(y,m,1), offset=(first.getDay()+6)%7, days=new Date(y,m+1,0).getDate();
-      h=head('Previous month',title(`${MONTHS[m]} ${y}`,'toMonths','Choose month and year'),'Next month');
+      h=`<form class="pk-type" data-type="date"><input type="text" inputmode="numeric" maxlength="10" placeholder="Type a date: dd/mm/yyyy" aria-label="Type a date (day/month/year)"><button class="pk-nav" type="submit" aria-label="Use this date">✓</button></form><p class="pk-err"></p>`;
+      h+=head('Previous month',title(`${MONTHS[m]} ${y}`,'toMonths','Choose month and year'),'Next month');
       h+='<div class="pk-grid days">'+['Mo','Tu','We','Th','Fr','Sa','Su'].map(d=>`<span class="pk-dow">${d}</span>`).join('');
       for(let i=0;i<offset;i++) h+='<span></span>';
       for(let d=1;d<=days;d++){const dt=new Date(y,m,d);const cls=['pk-cell'];
@@ -196,6 +270,28 @@ export const Picker=(()=>{
       h+=`</div><div class="pk-foot">${btn('Cancel','pill','close')}${btn('Today','pill','pick',`data-v="${iso(t)}"`)}${btn('Yesterday','pill','pick',`data-v="${iso(yd)}"`)}</div>`;
     }
     card.innerHTML=h;
+    // typed date / year
+    const tf=card.querySelector('.pk-type');
+    if(tf){
+      const inp=tf.querySelector('input'), err=card.querySelector('.pk-err');
+      if(tf.dataset.type==='date') inp.addEventListener('input',()=>{ // add the slashes for you
+        let d=inp.value.replace(/[^0-9]/g,'').slice(0,8);
+        inp.value=d.length>4?`${d.slice(0,2)}/${d.slice(2,4)}/${d.slice(4)}`:d.length>2?`${d.slice(0,2)}/${d.slice(2)}`:d;
+      });
+      tf.addEventListener('submit',e=>{
+        e.preventDefault(); err.textContent='';
+        if(tf.dataset.type==='year'){
+          const y=Number(inp.value); if(!(y>=1900&&y<=2100)){err.textContent='Type a year between 1900 and 2100';return;}
+          state.viewYear=y; state.view='months'; render(); place(); return;
+        }
+        const m=inp.value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
+        if(!m){err.textContent='Type it as day/month/year, e.g. 26/11/2026';return;}
+        let [dd,mm,yy]=[+m[1],+m[2],+m[3]]; if(yy<100) yy+=2000;
+        const dt=new Date(yy,mm-1,dd);
+        if(mm<1||mm>12||dt.getDate()!==dd||yy<1900||yy>2100){err.textContent='That date doesn’t exist';return;}
+        close(); state.onPick&&state.onPick(iso(dt));
+      });
+    }
     card.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>{
       const a=b.dataset.act, v=b.dataset.v;
       if(a==='close') return close();
